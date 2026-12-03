@@ -15,3 +15,6 @@ data/enrich.log
 data/import.log
 data/*.db-shm
 data/*.db-wal
+
+.vercel
+.env*

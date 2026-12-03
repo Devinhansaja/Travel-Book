@@ -240,7 +240,7 @@ export async function handler(req, res) {
 }
 export default handler;
 
-// Local / self-hosted: run a normal HTTP server. On Vercel, api/index.js serves `handler` instead.
+// Local / self-hosted: run a normal HTTP server. On Vercel, this module's default export (handler) is the function entry point.
 if (!ON_VERCEL) {
   http.createServer(handler).listen(PORT, () => {
     console.log(`Travel Book Sri Lanka running at http://localhost:${PORT}`);
