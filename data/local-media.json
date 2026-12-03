@@ -1,0 +1,30 @@
+{
+  "_about": "Owner-supplied photos (Image/ folder). Key = place id; src = position of the photo in Image/ sorted by file name (1 = first). Each file is converted to public/media/places/<id>/<n>.webp by scripts/local-media.py and added to that place's gallery on every import. These photos show real guests: publish them only with the guests' permission. Set \"cover\": true on one photo to show it first.",
+  "nine-arch-bridge-ella": [
+    { "src": 37, "alt": "Proposal at Nine Arch Bridge, Ella" },
+    { "src": 35, "alt": "Proposal in front of Nine Arch Bridge" },
+    { "src": 36, "alt": "Couple at the Nine Arch Bridge viewpoint" },
+    { "src": 38, "alt": "Guests in the tea bushes below Nine Arch Bridge" },
+    { "src": 43, "alt": "Nine Arch Bridge seen from the tea slopes" },
+    { "src": 41, "alt": "Nine Arch Bridge across the valley" },
+    { "src": 40, "alt": "Looking up at Nine Arch Bridge from the tea field" },
+    { "src": 39, "alt": "Tea field beside Nine Arch Bridge" }
+  ],
+  "ravana-falls-ella": [
+    { "src": 32, "alt": "Ravana Falls from the viewing deck" }
+  ],
+  "dambulla-cave-temple-dambulla": [
+    { "src": 23, "alt": "Reclining Buddha inside the Dambulla cave temple" },
+    { "src": 24, "alt": "Entrance terrace of the Dambulla Cave Temple" }
+  ],
+  "sigiriya-lion-rock-sigiriya": [
+    { "src": 46, "alt": "Sigiriya Rock across the tank" },
+    { "src": 44, "alt": "Guests looking at Sigiriya Rock" },
+    { "src": 47, "alt": "Couple below Sigiriya Rock" },
+    { "src": 48, "alt": "Sigiriya Rock in the morning mist" }
+  ],
+  "royal-botanical-gardens-peradeniya-kandy": [
+    { "src": 30, "alt": "Royal palm avenue, Peradeniya Botanical Gardens" },
+    { "src": 29, "alt": "Guests on the royal palm avenue at Peradeniya" }
+  ]
+}

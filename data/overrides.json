@@ -1,0 +1,8 @@
+{
+  "_about": "Editorial overrides applied after every import. Key = place id (kept stable for URLs). Supported fields: name, aliases, description, cover (Commons file name to show first), lat, lng, district, opening_hours, fee, status.",
+  "temple-of-the-sacred-tooth-relic-kandy": {
+    "name": "Sri Dalada Maligawa (Temple of the Tooth)",
+    "aliases": ["Dalada Maligawa", "Temple of the Tooth", "Temple of the Sacred Tooth Relic"],
+    "cover": "Patthirippua At Sri Dalada Maligawa Kandy Srilanka.jpg"
+  }
+}

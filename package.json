@@ -1,0 +1,11 @@
+{
+  "name": "travel-book-sri-lanka",
+  "version": "1.0.0",
+  "description": "Travel Book Sri Lanka — Sri Lanka interactive travel & tourism platform",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": "24.x" }
+}
