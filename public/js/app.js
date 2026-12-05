@@ -1,9 +1,10 @@
 // Travel Book Sri Lanka SPA: router, homepage and the shared location picker
-import { DESTINATIONS, ATTRACTIONS, AIRPORTS, STATIONS, EXPERIENCES, ITINERARIES, HERO_SEQUENCE, STORIES, CATEGORY_META, POI_LAYERS, COMPANY } from './data.js';
+import { DESTINATIONS, ATTRACTIONS, AIRPORTS, EXPERIENCES, ITINERARIES, HERO_SEQUENCE, STORIES, CATEGORY_META, POI_LAYERS, COMPANY } from './data.js';
 import { $, $$, esc, hav, toast, hydrateImages, wimg, wikiImage, geocode, reverse, localPlaces, placeStr, parsePlace, trip, updateTripBadge, baseMap, dot, overpass, elPos, gmapsDir } from './lib.js';
 import * as pages from './pages.js';
 import { renderJourney } from './journey.js';
 import { discoverPage, placePage } from './discover.js';
+import { loadRail, railMapLayer } from './rail.js';
 
 const main = $('#main');
 let cleanup = [];
@@ -231,7 +232,7 @@ function renderHome(el) {
       <button class="chip" aria-pressed="false" data-layer="waterfall">Waterfalls</button>
       <button class="chip" aria-pressed="false" data-layer="hotel">Hotels</button>
       <button class="chip" aria-pressed="false" data-layer="restaurant">Restaurants</button>
-      <button class="chip" aria-pressed="false" data-static="station">Railway stations</button>
+      <button class="chip" aria-pressed="false" data-static="station">Railways &amp; stations</button>
       <button class="chip" aria-pressed="false" data-static="airport">Airports</button>
     </div>
     <div class="map-layout">
@@ -323,7 +324,9 @@ function homeMap() {
     ...ATTRACTIONS.map(a => ({ ...a, kind: 'attr', allCats: [a.cat] }))
   ];
   const group = L.layerGroup().addTo(map), statics = { station: L.layerGroup(), airport: L.layerGroup() }, live = {};
-  Object.values(STATIONS).forEach(s => L.marker([s.lat, s.lng], { icon: dot('#334155') }).bindTooltip(s.name + ' station').addTo(statics.station));
+  // Every railway line and station, loaded the first time the layer is switched on
+  let railLoaded = false;
+  const showRail = () => { if (railLoaded) return; railLoaded = true; loadRail().then(d => railMapLayer(d, statics.station)).catch(() => { railLoaded = false; toast('Railway map could not be loaded right now'); }); };
   AIRPORTS.forEach(a => L.marker([a.lat, a.lng], { icon: dot('#101820', true) }).bindTooltip(a.name).addTo(statics.airport));
   const draw = () => {
     group.clearLayers();
@@ -371,7 +374,7 @@ function homeMap() {
   $('#mapFilters').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; const pressed = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', pressed);
     if (b.dataset.cat) { pressed ? on.add(b.dataset.cat) : on.delete(b.dataset.cat); draw(); }
-    if (b.dataset.static) pressed ? statics[b.dataset.static].addTo(map) : statics[b.dataset.static].remove();
+    if (b.dataset.static) { if (b.dataset.static === 'station' && pressed) showRail(); pressed ? statics[b.dataset.static].addTo(map) : statics[b.dataset.static].remove(); }
     if (b.dataset.layer) { const k = b.dataset.layer; live[k] ??= { layer: L.layerGroup().addTo(map) }; live[k].on = pressed; if (!pressed) live[k].layer.clearLayers(); loadLive(); }
   });
 }

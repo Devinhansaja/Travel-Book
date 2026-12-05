@@ -1,5 +1,6 @@
 // Shared helpers and live data services (all keyless, CORS-enabled open services)
-import { DESTINATIONS, ATTRACTIONS, AIRPORTS, STATIONS } from './data.js';
+import { DESTINATIONS, ATTRACTIONS, AIRPORTS } from './data.js';
+import { RAIL_STATIONS } from './rail-stations.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -136,7 +137,7 @@ export function localPlaces() {
     ...AIRPORTS.map(a => ({ name: a.name, lat: a.lat, lng: a.lng, kind: 'Airport' })),
     ...DESTINATIONS.map(d => ({ name: d.name, lat: d.lat, lng: d.lng, kind: 'Destination', slug: d.slug })),
     ...ATTRACTIONS.map(a => ({ name: a.name, lat: a.lat, lng: a.lng, kind: 'Attraction', slug: a.slug })),
-    ...Object.values(STATIONS).map(s => ({ name: s.name + ' Railway Station', lat: s.lat, lng: s.lng, kind: 'Railway station' }))
+    ...RAIL_STATIONS.map(([name, lat, lng, halt]) => ({ name: name + (halt ? ' Railway Halt' : ' Railway Station'), lat, lng, kind: halt ? 'Railway halt' : 'Railway station' }))
   ];
 }
 export const placeStr = p => `${p.name}|${(+p.lat).toFixed(5)}|${(+p.lng).toFixed(5)}`;

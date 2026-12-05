@@ -1,8 +1,9 @@
 // Journey planner results: live routing, route comparison, transport options and along-route discovery
-import { DESTINATIONS, ATTRACTIONS, STATIONS, TRANSPORT, SCENIC_WAYPOINTS, COMPANY } from './data.js';
+import { DESTINATIONS, ATTRACTIONS, TRANSPORT, SCENIC_WAYPOINTS, COMPANY } from './data.js';
 import { $, $$, esc, fmtKm, fmtDur, lkr, hav, toast, route, routeRoads, sample, overpass, elPos, weather, placeStr, parsePlace, nearestDest, trip, baseMap, dot, gmapsDir, osmDir, hydrateImages, wimg } from './lib.js';
 import { locField, bindLocFields, readPlace, go, onLeave } from './app.js';
 import { categories, placeMarker, placePanel, placeThumb } from './discover.js';
+import { loadRail, trainRoute } from './rail.js';
 
 export async function renderJourney(el) {
   const q = new URLSearchParams(location.search);
@@ -35,6 +36,7 @@ export async function renderJourney(el) {
 
   bindLocFields(el);
   const map = baseMap('jMap', { scrollWheelZoom: true }); onLeave(() => map.remove());
+  const trainLayer = L.layerGroup().addTo(map); // train route, shown while the "Train & bus" tab is open
   // The tour is From → stops (viaArr, in order) → To. A newly added place goes after the current last place;
   // ↑ ↓ change the order (moving the last stop down swaps it with the final place) and every change re-plans the route.
   const viaArr = [...vias];
@@ -161,7 +163,7 @@ export async function renderJourney(el) {
     const box = $('#detail');
     box.innerHTML = `<div class="tabs" role="tablist">${['Overview', 'Transport', 'Train & bus', 'Along the route', 'At destination', 'Book / inquire'].map((t, i) => `<button role="tab" aria-selected="${i === 0}" data-t="${i}">${t}</button>`).join('')}</div><div id="tabBody"></div>`;
     const tabs = [overviewTab, transportTab, publicTab, alongTab, destTab, inquireTab];
-    const show = i => { $$('[role=tab]', box).forEach((b, k) => b.setAttribute('aria-selected', k === i)); tabs[i]($('#tabBody'), r); };
+    const show = i => { $$('[role=tab]', box).forEach((b, k) => b.setAttribute('aria-selected', k === i)); trainLayer.clearLayers(); tabs[i]($('#tabBody'), r); };
     $$('[role=tab]', box).forEach(b => b.addEventListener('click', () => show(+b.dataset.t)));
     show(0);
   }
@@ -223,24 +225,48 @@ export async function renderJourney(el) {
     }
   }
 
-  function publicTab(b) {
-    const near = p => Object.entries(STATIONS).map(([k, s]) => ({ k, ...s, d: hav(p, s) })).sort((a, c) => a.d - c.d)[0];
-    const sa = near(from), sb = near(to);
-    const ok = sa.d < 20000 && sb.d < 20000 && sa.k !== sb.k;
-    const shared = ok && sa.lines.some(l => sb.lines.includes(l) || (l === 'Main' && sb.lines.includes('Main')));
-    const mainScenic = ok && sa.lines.includes('Main') && sb.lines.includes('Main') && [sa.k, sb.k].some(k => ['nanu-oya', 'pattipola', 'haputale', 'ella', 'badulla', 'hatton'].includes(k));
-    b.innerHTML = `<div class="panel"><h3>By train</h3>${ok ? `<dl class="facts">
-        <dt>Departure station</dt><dd>${esc(sa.name)} <small class="muted">(${fmtKm(sa.d)} from start)</small></dd>
-        <dt>Arrival station</dt><dd>${esc(sb.name)} <small class="muted">(${fmtKm(sb.d)} from destination)</small></dd>
-        <dt>Line</dt><dd>${esc(sa.lines.join(' / '))}${shared ? '' : ' → change may be required'}</dd>
-        <dt>Ticket classes</dt><dd>1st class (A/C or observation saloon, reserved), 2nd class (reserved or unreserved), 3rd class (unreserved). Not every train carries every class.</dd>
-        <dt>Timetable &amp; fares</dt><dd>We do not have a live, verified Sri Lanka Railways timetable feed. <b>Verify departure times and fares with Sri Lanka Railways before you travel.</b></dd></dl>
-        ${mainScenic ? `<div class="notice">This is part of the <b>Main Line through the hill country</b> — one of the world's great scenic rail journeys (tea estates, tunnels, the Nine Arch Bridge near Ella). Reserved seats sell out early.</div>` : ''}
-        <div class="actions"><a class="btn btn-gold sm" href="https://seatreservation.railway.gov.lk/" target="_blank" rel="noopener">Official seat reservations</a><a class="btn btn-line sm" href="https://railway.gov.lk/" target="_blank" rel="noopener">Sri Lanka Railways</a></div>`
-      : `<p class="muted">No railway connection suggested: ${sa.k === sb.k ? 'both points are nearest to the same station.' : 'the nearest station is more than 20 km from your start or destination.'}</p>`}</div>
-      <div class="panel"><h3>By public bus</h3><p>Sri Lanka has an extensive network of SLTB (state) and private buses, including expressway services between major cities. We do not have a verified live bus timetable or route-number feed, so we don't invent one.</p>
+  // Train: the best route on the real railway network for each leg of the tour. Times are estimates; no live timetable exists.
+  async function publicTab(b) {
+    const bus = `<div class="panel"><h3>By public bus</h3><p>Sri Lanka has an extensive network of SLTB (state) and private buses, including expressway services between major cities. We do not have a verified live bus timetable or route-number feed, so we don't invent one.</p>
         <p class="small muted">Check route numbers, terminals and times with the National Transport Commission or SLTB, or ask your hotel. Long-distance buses usually leave from central bus stands (e.g. Colombo Central / Bastian Mawatha, Kandy Goods Shed).</p>
         <div class="actions"><a class="btn btn-line sm" href="https://www.ntc.gov.lk/" target="_blank" rel="noopener">National Transport Commission</a><a class="btn btn-line sm" href="https://www.sltb.lk/" target="_blank" rel="noopener">SLTB</a></div></div>`;
+    b.innerHTML = `<div class="panel" id="trainBox"><h3>By train</h3><div class="skeleton"></div></div>${bus}`;
+    let d; try { d = await loadRail(); } catch { const t = $('#trainBox', b); if (t) t.innerHTML = '<h3>By train</h3><p class="muted">Railway data could not be loaded right now. Please try again shortly.</p>'; return; }
+    const box = $('#trainBox', b); if (!box || !box.isConnected) return;
+    const legs = pts.slice(1).map((p, i) => ({ a: pts[i], c: p, t: trainRoute(d, pts[i], p) })), ok = legs.filter(l => l.t.segments);
+    trainLayer.clearLayers();
+    for (const { t } of ok) {
+      t.segments.forEach(sg => L.polyline(sg.coords, { color: sg.color, weight: 5, opacity: .9, dashArray: '10 7' }).bindTooltip(`${esc(sg.name)}: ${esc(sg.from)} → ${esc(sg.to)}`, { sticky: true }).addTo(trainLayer));
+      t.stops.filter(x => x.kind === 'station' && x !== t.board && x !== t.alight).forEach(x => L.circleMarker([x.lat, x.lng], { radius: 3, color: '#0f172a', weight: 1, fillColor: '#fff', fillOpacity: 1 }).bindTooltip(esc(x.name)).addTo(trainLayer));
+      for (const x of [t.board, t.alight]) L.circleMarker([x.lat, x.lng], { radius: 7, color: '#0f172a', weight: 2, fillColor: '#f4b04a', fillOpacity: 1 }).bindTooltip(esc(x.name) + ' station').addTo(trainLayer);
+    }
+    if (ok.length) map.fitBounds(L.featureGroup(trainLayer.getLayers()).getBounds().pad(0.12));
+    const swatch = c => `<span aria-hidden="true" style="display:inline-block;width:.8em;height:.8em;border-radius:2px;background:${c};vertical-align:-.05em"></span>`;
+    const scenicStops = /^(Hatton|Nanu Oya|Pattipola|Ohiya|Idalgashinna|Haputale|Bandarawela|Ella|Demodara|Badulla)$/;
+    const legHtml = (l, i) => {
+      const head = legs.length > 1 ? `<h4 style="margin:1rem 0 .3rem">Leg ${i + 1}: ${esc(short(l.a.name))} → ${esc(short(l.c.name))}</h4>` : '';
+      const t = l.t;
+      if (!t.segments) return head + `<p class="muted">${t.none === 'same' ? 'No train for this leg: both places are closest to the same station.' : `No railway station within 15 km of ${esc(short((t.none === 'start' ? l.a : l.c).name))}.`}</p>`;
+      // the well-known stations along the way (where express trains stop), else the next few stations
+      const between = t.stops.filter(x => x.kind === 'station' && x !== t.board && x !== t.alight), main = between.filter(x => x.major);
+      const mid = main.length ? main : between;
+      const shown = mid.length > 12 ? [...mid.slice(0, 6), null, ...mid.slice(-5)] : mid;
+      const meet = t.segments.slice(1).map(sg => sg.from);
+      const scenic = t.segments.some(sg => sg.name === 'Main Line') && t.stops.filter(x => scenicStops.test(x.name)).length >= 2;
+      return head + `<dl class="facts">
+        <dt>Board at</dt><dd><b>${esc(t.board.name)}</b>${t.board.kind === 'halt' ? ' (halt)' : ''} station <small class="muted">· ${fmtKm(t.boardM)} from ${esc(short(l.a.name))}</small></dd>
+        <dt>Get off at</dt><dd><b>${esc(t.alight.name)}</b>${t.alight.kind === 'halt' ? ' (halt)' : ''} station <small class="muted">· ${fmtKm(t.alightM)} from ${esc(short(l.c.name))}</small></dd>
+        <dt>Rail distance</dt><dd>${fmtKm(t.meters)}</dd>
+        <dt>Time on the train</dt><dd>about ${fmtDur(t.secs)} <span class="tag est">Estimate</span></dd>
+        <dt>Line${t.segments.length > 1 ? 's' : ''}</dt><dd>${t.segments.map(sg => `${swatch(sg.color)} ${esc(sg.name)} <small class="muted">(${fmtKm(sg.meters)})</small>`).join(' → ')}${meet.length ? `<br><small class="muted">The lines meet at ${meet.map(esc).join(', ')}. Some trains run straight through; on others you change there. Check when you book.</small>` : ''}</dd>
+        <dt>Main stations on the way</dt><dd><small>${shown.map(x => x ? esc(x.name) : '…').join(' · ') || 'None: the next station along'}</small><br><small class="muted">${Math.max(0, t.stops.length - 2)} stations and halts in between</small></dd></dl>
+        ${scenic ? `<div class="notice">This leg runs on the <b>Main Line through the hill country</b>, one of the world's great scenic rail journeys (tea estates, tunnels, the Nine Arch Bridge near Ella). Reserved seats sell out early.</div>` : ''}`;
+    };
+    box.innerHTML = `<h3>By train</h3>${legs.map(legHtml).join('')}
+      ${ok.length ? `<p class="small muted" style="margin-top:.8rem">The train route is drawn as a dashed line on the map. Times use average speeds for each line, stops included. Real trains can be faster or slower, and some lines have only a few trains a day.</p>` : ''}
+      <dl class="facts"><dt>Ticket classes</dt><dd>1st class (A/C or observation saloon, reserved), 2nd class (reserved or unreserved), 3rd class (unreserved). Not every train carries every class.</dd>
+        <dt>Timetable &amp; fares</dt><dd>We do not have a live, verified Sri Lanka Railways timetable feed. <b>Verify departure times and fares with Sri Lanka Railways before you travel.</b></dd></dl>
+      <div class="actions"><a class="btn btn-gold sm" href="https://seatreservation.railway.gov.lk/" target="_blank" rel="noopener">Official seat reservations</a><a class="btn btn-line sm" href="https://railway.gov.lk/" target="_blank" rel="noopener">Sri Lanka Railways</a></div>`;
   }
 
   async function alongTab(b, r) {

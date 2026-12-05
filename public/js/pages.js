@@ -307,7 +307,7 @@ export async function creditsPage(el) {
   EXPERIENCES.forEach(x => addI(x.wiki, 'Experience: ' + x.title));
   el.innerHTML = `<section class="page-top"><div class="wrap"><div class="eyebrow">Transparency</div><h1>Media &amp; data credits</h1>
     <p class="lead">Every photograph is a real photograph of the named place — the lead image of its Wikipedia article, hosted on Wikimedia Commons under a free licence. Non-free and AI-generated images are never used. This register is built live from Wikimedia's licence metadata.</p>
-    <div class="panel"><h3>Data sources</h3><ul class="list small"><li>Road routing: OSRM on © OpenStreetMap contributors (ODbL)</li><li>Places, hotels, restaurants, fuel stations: © OpenStreetMap contributors via Overpass API</li><li>Geocoding: Nominatim</li><li>Weather: Open-Meteo (CC BY 4.0)</li><li>Map tiles: © OpenStreetMap contributors</li></ul></div>
+    <div class="panel"><h3>Data sources</h3><ul class="list small"><li>Road routing: OSRM on © OpenStreetMap contributors (ODbL)</li><li>Railway lines, stations and train routes: © OpenStreetMap contributors (ODbL); line names and travel-time estimates by Travel Book Sri Lanka</li><li>Places, hotels, restaurants, fuel stations: © OpenStreetMap contributors via Overpass API</li><li>Geocoding: Nominatim</li><li>Weather: Open-Meteo (CC BY 4.0)</li><li>Map tiles: © OpenStreetMap contributors</li></ul></div>
     <div class="panel" style="overflow-x:auto"><h3>Photo register</h3><table class="tx"><thead><tr><th>Used for</th><th>Image</th><th>Author</th><th>Licence</th></tr></thead><tbody id="reg"></tbody></table></div></div></section>`;
   const tb = $('#reg');
   for (const [wiki, where] of items) {
