@@ -27,14 +27,14 @@
   <picture><source srcset="/media/brand/loader.webp" type="image/webp"><img src="/media/brand/loader.gif" alt="Travel Book Sri Lanka" width="660" height="211"></picture>
 </div>
 <script>
-// Shown for at least 2.4 s (the logo animation completes at ~2.2 s), hidden once the page has loaded, never longer than 5 s
+// Shown for 5 s on every page load, then fades out
 (function () {
   var t0 = Date.now(), el = document.getElementById('loader');
   function hide() {
     if (!el || el.classList.contains('done')) return;
-    setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 600); }, Math.max(0, 2400 - (Date.now() - t0)));
+    setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 600); }, Math.max(0, 5000 - (Date.now() - t0)));
   }
-  window.addEventListener('load', hide); setTimeout(hide, 5000);
+  hide();
 })();
 </script>
 <a class="skip" href="#main">Skip to content</a>
