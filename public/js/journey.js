@@ -14,10 +14,11 @@ export async function renderJourney(el) {
       <form id="jForm" novalidate>
         <div class="eyebrow">Journey planner</div>
         <h2 style="font-size:2.1rem;margin:.1em 0 .6em">${from && to ? `${esc(short(from.name))} → ${esc(short(to.name))}` : 'Plan your journey'}</h2>
-        ${locField('jFrom', 'From', from)}
-        <ol class="stops" id="viaList" aria-label="Stops along the way">${vias.map((v, i) => viaItem(v, i)).join('')}</ol>
-        <div id="viaAdd" style="margin:.2rem 0 .7rem">${locField('jVia', 'Add a stop (optional)', null, 'A town, attraction or hotel on the way')}</div>
-        ${locField('jTo', 'To', to)}
+        ${from && to && vias.length ? `<p class="small muted" style="margin:-.4rem 0 .8rem">Your tour: ${[from, ...vias, to].map(p => esc(short(p.name))).join(' → ')}</p>` : ''}
+        ${locField('jFrom', 'From', from, 'Choose an airport or type any place', { airports: true })}
+        <ol class="stops" id="viaList" aria-label="Places on this tour, in order">${vias.map((v, i) => viaItem(v, i, vias.length)).join('')}</ol>
+        ${locField('jTo', vias.length ? 'Last place on the tour' : 'To', to)}
+        <div id="viaAdd" style="margin:.5rem 0 .2rem">${locField('jVia', '+ Add another place to this tour', null, 'A town, attraction or hotel — use ↑ ↓ to change the order')}</div>
         <div class="grid-form" style="grid-template-columns:1fr 1fr;margin-top:.7rem">
           <label class="f">Date<input type="date" name="date" value="${esc(opts.date)}"></label>
           <label class="f">Time<input type="time" name="time" value="${esc(opts.time)}"></label>
@@ -34,9 +35,24 @@ export async function renderJourney(el) {
 
   bindLocFields(el);
   const map = baseMap('jMap', { scrollWheelZoom: true }); onLeave(() => map.remove());
+  // The tour is From → stops (viaArr, in order) → To. A newly added place goes after the current last place;
+  // ↑ ↓ change the order (moving the last stop down swaps it with the final place) and every change re-plans the route.
   const viaArr = [...vias];
-  $('#jVia').addEventListener('placechange', e => { const p = readPlace(e.target); if (p) { viaArr.push(p); $('#viaList').innerHTML = viaArr.map(viaItem).join(''); e.target.value = ''; e.target.dataset.place = ''; } });
-  $('#viaList').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) { viaArr.splice(+b.dataset.rm, 1); $('#viaList').innerHTML = viaArr.map(viaItem).join(''); } });
+  const toInp = $('#jTo'), setPlace = (inp, p) => { inp.value = p.name; inp.dataset.place = placeStr(p); };
+  const drawVias = () => { $('#viaList').innerHTML = viaArr.map((v, i) => viaItem(v, i, viaArr.length)).join(''); };
+  const replan = () => { if (readPlace($('#jFrom')) && readPlace(toInp)) $('#jForm').requestSubmit(); };
+  $('#jVia').addEventListener('placechange', e => {
+    const p = readPlace(e.target); if (!p) return; e.target.value = ''; e.target.dataset.place = '';
+    const last = readPlace(toInp); if (last) viaArr.push(last); setPlace(toInp, p); drawVias(); toast(`Added ${short(p.name)} to this tour`); replan();
+  });
+  $('#viaList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-act]'); if (!b) return; const i = +b.dataset.i;
+    if (b.dataset.act === 'rm') viaArr.splice(i, 1);
+    else if (b.dataset.act === 'up' && i > 0) [viaArr[i - 1], viaArr[i]] = [viaArr[i], viaArr[i - 1]];
+    else if (b.dataset.act === 'dn' && i < viaArr.length - 1) [viaArr[i], viaArr[i + 1]] = [viaArr[i + 1], viaArr[i]];
+    else if (b.dataset.act === 'dn') { const last = readPlace(toInp); if (!last) return; setPlace(toInp, viaArr[i]); viaArr[i] = last; }
+    drawVias(); replan();
+  });
   $('#jForm').addEventListener('submit', e => {
     e.preventDefault(); const f = new FormData(e.target); const a = readPlace($('#jFrom')), b = readPlace($('#jTo'));
     if (!a || !b) return toast('Choose both a start and a destination from the suggestions');
@@ -74,10 +90,13 @@ export async function renderJourney(el) {
   const tMarkers = new Map(); const atDest = new Set(); let tView = 'dest', tData = { dest: [], along: [] }, tReq = 0;
   const tPanel = placePanel($('#jPane'), {
     getCenter: id => atDest.has(id) ? destC : startC,
-    onNext: p => { const q = new URLSearchParams(location.search); q.set('from', placeStr(to)); q.set('to', placeStr(p)); q.delete('via'); go('/plan?' + q); },
-    extra: p => [{ label: '+ Add as a stop on this route', fn: () => { const q = new URLSearchParams(location.search); q.append('via', placeStr(p)); go('/plan?' + q); } }]
+    onNext: p => addNext(p),
+    extra: p => [{ label: '+ Add as a stop before ' + short(to.name), fn: () => addStop(p) }]
   });
   onLeave(() => tPanel.destroy());
+  // Add a place to this tour: after the current last place (addNext) or as a stop just before it (addStop)
+  function addNext(p) { if (hav(p, to) < 80) return toast(`${short(p.name)} is already on this tour`); const q = new URLSearchParams(location.search); q.append('via', placeStr(to)); q.set('to', placeStr(p)); toast(`Added ${short(p.name)} to this tour`); go('/plan?' + q); }
+  function addStop(p) { if (pts.some(x => hav(x, p) < 80)) return toast(`${short(p.name)} is already on this tour`); const q = new URLSearchParams(location.search); q.append('via', placeStr(p)); toast(`Added ${short(p.name)} to this tour`); go('/plan?' + q); }
   const openT = id => { tPanel.open(id); const m = tMarkers.get(id); if (m) tLayer.zoomToShowLayer(m, () => m.openTooltip()); };
   async function tourPlaces(r) {
     const my = ++tReq, box = $('#tPlaces'); if (!box) return;
@@ -162,12 +181,17 @@ export async function renderJourney(el) {
       <dt>Tolls</dt><dd>${r.toll ? `Uses ${esc(r.toll)} — a tolled expressway. Toll amounts are set by the Road Development Authority; pay at the exit plaza.` : 'No expressway sections detected on this route.'}</dd>
       <dt>Traffic</dt><dd>Live traffic is not available from open routing data. Allow extra time around Colombo, Kandy and Galle at peak hours.</dd>
       <dt>Road conditions</dt><dd>No reliable live feed. Hill-country roads are narrow and winding; landslide closures can occur in monsoon seasons — check with your driver or local news.</dd></dl>
-      <div class="actions"><a class="btn btn-gold sm" target="_blank" rel="noopener" href="${gmapsDir(from, to)}">Navigate in Google Maps</a><a class="btn btn-line sm" target="_blank" rel="noopener" href="${osmDir(from, to)}">Open in OpenStreetMap</a><button class="btn btn-line sm" data-addtrip>+ Add destination to My Trip</button></div></div>
+      <div class="actions"><a class="btn btn-gold sm" target="_blank" rel="noopener" href="${gmapsDir(from, to)}${vias.length ? '&waypoints=' + vias.map(v => `${v.lat},${v.lng}`).join('%7C') : ''}">Navigate in Google Maps</a><a class="btn btn-line sm" target="_blank" rel="noopener" href="${osmDir(from, to)}">Open in OpenStreetMap</a><button class="btn btn-line sm" data-addtrip>Save this tour to My Trip</button></div></div>
       <div class="panel"><h3>Towns along the way</h3><div id="towns" class="small muted">Finding towns along the route…</div></div>
-      <div class="panel"><h3>Recommended stops</h3>${stops.length ? `<ul class="list">${stops.map(s => `<li><span><a href="${s.url}">${esc(s.name)}</a><br><small class="muted">${esc(s.note)}</small></span><span class="small muted">${fmtKm(s.off)} off route</span></li>`).join('')}</ul>` : '<p class="small muted">No curated highlights within 8 km of this route. See “Along the route” for live viewpoints and cafés.</p>'}</div>
-      ${sugg.length ? `<div class="panel"><h3>Recommended for you</h3><p class="small muted">Based on your destination and ${opts.days} travel days.</p><ul class="list">${sugg.map(d => `<li><span><a href="/destinations/${d.slug}">${esc(d.name)}</a><br><small class="muted">${esc(d.tagline)}</small></span><button class="btn btn-line sm" data-sug="${d.slug}">+ Trip</button></li>`).join('')}</ul></div>` : ''}`;
-    $('[data-addtrip]', b).onclick = () => trip.add(to);
-    $$('[data-sug]', b).forEach(x => x.onclick = () => trip.add(DESTINATIONS.find(d => d.slug === x.dataset.sug)));
+      <div class="panel"><h3>Recommended stops</h3>${stops.length ? `<ul class="list">${stops.map((s, i) => `<li><span><a href="${s.url}">${esc(s.name)}</a><br><small class="muted">${esc(s.note)}</small></span><span class="small muted" style="text-align:right">${fmtKm(s.off)} off route<br><button class="btn btn-line sm" data-stop="${i}">+ Add stop</button></span></li>`).join('')}</ul>` : '<p class="small muted">No curated highlights within 8 km of this route. See “Along the route” for live viewpoints and cafés.</p>'}</div>
+      ${sugg.length ? `<div class="panel"><h3>Recommended for you</h3><p class="small muted">Based on your destination and ${opts.days} travel days.</p><ul class="list">${sugg.map(d => `<li><span><a href="/destinations/${d.slug}">${esc(d.name)}</a><br><small class="muted">${esc(d.tagline)}</small></span><button class="btn btn-line sm" data-sug="${d.slug}">+ Add to tour</button></li>`).join('')}</ul></div>` : ''}`;
+    $('[data-addtrip]', b).onclick = () => {
+      const t = trip.get(); let n = 0;
+      pts.forEach(p => { if (!t.some(x => hav(x, p) < 80)) { t.push({ name: p.name, lat: p.lat, lng: p.lng, slug: nearestDest(p, 3000)?.slug || null }); n++; } });
+      trip.set(t); toast(n ? `Saved ${n} place${n > 1 ? 's' : ''} to My Trip` : 'This tour is already in My Trip');
+    };
+    $$('[data-stop]', b).forEach(x => x.onclick = () => addStop(stops[+x.dataset.stop]));
+    $$('[data-sug]', b).forEach(x => x.onclick = () => addNext(DESTINATIONS.find(d => d.slug === x.dataset.sug)));
     along(r).then(a => { const t = $('#towns'); if (t) t.innerHTML = a.towns.length ? a.towns.map(x => esc(x.tags.name)).join(' → ') : 'No towns found along this route in OpenStreetMap.'; }).catch(() => { const t = $('#towns'); if (t) t.textContent = 'Could not load towns right now.'; });
   }
 
@@ -313,7 +337,7 @@ async function buildRoutes(from, to, vias) {
 }
 
 const short = n => String(n).split(/[,(]/)[0].trim();
-const viaItem = (v, i) => `<li><span class="n">${i + 1}</span><span class="grow">${esc(v.name)}</span><button type="button" data-rm="${i}" aria-label="Remove ${esc(v.name)}">✕</button></li>`;
+const viaItem = (v, i, n) => `<li><span class="n">${i + 1}</span><span class="grow">${esc(v.name)}</span><button type="button" data-act="up" data-i="${i}" aria-label="Move ${esc(v.name)} earlier" ${i ? '' : 'disabled'}>↑</button><button type="button" data-act="dn" data-i="${i}" aria-label="Move ${esc(v.name)} later">↓</button><button type="button" data-act="rm" data-i="${i}" aria-label="Remove ${esc(v.name)}">✕</button></li>`;
 
 export async function submitInquiry(data, form) {
   const btn = form.querySelector('button:not([type=button])'); btn.disabled = true; btn.textContent = 'Sending…';

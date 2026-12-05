@@ -67,9 +67,9 @@ export function reveal(root = document) {
 }
 
 // ---------------- Location picker ----------------
-export function locField(id, label, place, placeholder = 'Airport, city, hotel, attraction or address') {
+export function locField(id, label, place, placeholder = 'Airport, city, hotel, attraction or address', { airports = false } = {}) {
   return `<label class="f" for="${id}">${esc(label)}
-    <span class="loc-row"><input id="${id}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(place?.name || '')}" data-place="${place ? esc(placeStr(place)) : ''}" role="combobox" aria-expanded="false" aria-autocomplete="list">
+    <span class="loc-row"><input id="${id}" autocomplete="off" placeholder="${esc(placeholder)}" value="${esc(place?.name || '')}" data-place="${place ? esc(placeStr(place)) : ''}"${airports ? ' data-airports="1"' : ''} role="combobox" aria-expanded="false" aria-autocomplete="list">
     <button type="button" data-geo="${id}" title="Use my current location" aria-label="Use my current location">◎</button>
     <button type="button" data-pick="${id}" title="Pick on map" aria-label="Pick on map">⌖</button></span>
     <div class="suggest" hidden role="listbox"></div></label>`;
@@ -77,17 +77,20 @@ export function locField(id, label, place, placeholder = 'Airport, city, hotel, 
 export function bindLocFields(root) {
   const local = localPlaces();
   $$('input[role=combobox]', root).forEach(inp => {
-    const box = inp.closest('label').querySelector('.suggest'); let t, items = [], act = -1;
+    const box = inp.closest('label').querySelector('.suggest'); let t, items = [], act = -1, airportList = false;
+    const airports = inp.dataset.airports ? AIRPORTS.map(a => ({ name: a.name, lat: a.lat, lng: a.lng, kind: a.area })) : null;
+    const showAirports = () => { airportList = true; draw(airports, [], false); airportList = false; };
+    if (airports) inp.addEventListener('focus', () => { inp.select(); showAirports(); });
     const choose = p => { inp.value = p.name; inp.dataset.place = placeStr(p); box.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.dispatchEvent(new Event('placechange', { bubbles: true })); };
     const draw = (loc, remote, loading) => {
       items = [...loc, ...remote]; act = -1;
       const grp = (title, arr, off) => arr.length ? `<div class="grp">${title}</div>` + arr.map((p, i) => `<button type="button" role="option" data-i="${i + off}">${esc(p.name)}<small>${esc(p.kind === 'address' ? p.detail : p.kind)}</small></button>`).join('') : '';
-      box.innerHTML = grp('TRAVEL BOOK PLACES', loc, 0) + grp('ADDRESSES & HOTELS (OPENSTREETMAP)', remote, loc.length) + (loading ? '<div class="grp">Searching addresses…</div>' : '') || '<div class="grp">No matches</div>';
+      box.innerHTML = grp(airportList ? 'SRI LANKA AIRPORTS · OR TYPE ANY PLACE' : 'TRAVEL BOOK PLACES', loc, 0) + grp('ADDRESSES & HOTELS (OPENSTREETMAP)', remote, loc.length) + (loading ? '<div class="grp">Searching addresses…</div>' : '') || '<div class="grp">No matches</div>';
       box.hidden = !box.innerHTML; inp.setAttribute('aria-expanded', String(!box.hidden));
     };
     inp.addEventListener('input', () => {
       inp.dataset.place = ''; const q = inp.value.trim().toLowerCase(); clearTimeout(t);
-      if (q.length < 2) { box.hidden = true; return; }
+      if (q.length < 2) { if (airports) showAirports(); else box.hidden = true; return; }
       const loc = local.filter(p => p.name.toLowerCase().includes(q)).slice(0, 6);
       draw(loc, [], q.length >= 3);
       if (q.length >= 3) t = setTimeout(async () => { try { const r = await geocode(inp.value.trim()); if (inp.value.trim().toLowerCase() === q) draw(loc, r, false); } catch { draw(loc, [], false); } }, 650);
@@ -158,13 +161,33 @@ function renderHome(el) {
       <p class="eyebrow hero-in" style="color:var(--gold)">Travel Book Sri Lanka · Tailor-made round tours</p>
       <h1 class="hero-in d1">Some places you visit.<br><em>Sri Lanka is a place you feel.</em></h1>
       <p class="hero-in d2">Private tours with your own chauffeur-guide, planned around you by a local team with ${COMPANY.years} years on the island's roads.</p>
-      <div class="hero-ctas hero-in d3"><a href="/inquire" class="btn btn-gold">Plan my tailor-made tour</a><a href="https://wa.me/${COMPANY.whatsapp}" target="_blank" rel="noopener" class="btn btn-ghost">WhatsApp us</a></div>
+      <div class="hero-ctas hero-in d3"><a href="/gallery" class="btn btn-gold">Gallery</a><a href="https://wa.me/${COMPANY.whatsapp}" target="_blank" rel="noopener" class="btn btn-ghost">WhatsApp us</a></div>
       <ul class="hero-trust hero-in d4"><li><b>${COMPANY.years} yrs</b> local experience</li><li><b>24/7</b> hotline</li><li><b>Private</b> chauffeur-guides</li><li><b>Airport</b> pickup &amp; drop</li></ul>
     </div>
     <div class="hero-dots" aria-hidden="true">${HERO_SEQUENCE.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
     <div class="hero-meta"><span id="heroCap">${esc(HERO_SEQUENCE[0].caption)}</span><button id="heroMute" hidden aria-pressed="true">Unmute</button><button id="heroPause" aria-pressed="false">Pause</button></div>
   </section>
 
+
+  <section class="planner wrap" id="planner" aria-labelledby="planTitle">
+    <form class="planner-card" id="planForm" novalidate>
+      <div class="planner-head"><div><div class="eyebrow">Plan your journey</div><h2 id="planTitle">Where will Sri Lanka take you?</h2></div>
+        <span class="small muted">No account needed · Live road routing</span></div>
+      <div class="grid-form">
+        <div class="span2">${locField('pFrom', 'Starting location', AIRPORTS[0], 'Choose an airport or type any place', { airports: true })}</div>
+        <div class="span2">${locField('pTo', 'Destination', null, 'Try Kandy, Ella, Sigiriya, a hotel…')}</div>
+        <label class="f">Departure date<input type="date" name="date" value="${today}"></label>
+        <label class="f">Departure time<input type="time" name="time" value="08:00"></label>
+        <label class="f">Travellers<input type="number" name="pax" min="1" max="60" value="2"></label>
+        <label class="f">Travel days<input type="number" name="days" min="1" max="60" value="7"></label>
+        <label class="f">Preferred transport<select name="mode">
+          <option value="car">Private car with driver</option><option value="luxury">Luxury car</option><option value="taxi">Taxi</option><option value="tuktuk">Tuk-tuk</option><option value="van">Passenger van</option><option value="minibus">Minibus</option><option value="bus">Public bus</option><option value="train">Train</option><option value="moto">Motorcycle</option><option value="bike">Bicycle</option><option value="walk">Walking</option></select></label>
+        <label class="f">Budget (per person / day)<select name="budget"><option value="budget">Budget · under USD 60</option><option value="mid" selected>Mid-range · USD 60–180</option><option value="premium">Premium · USD 180–400</option><option value="luxury">Luxury · USD 400+</option></select></label>
+        <label class="f span2">Route preference<select name="pref"><option value="fastest">Fastest</option><option value="shortest">Shortest</option><option value="scenic">Scenic (via curated waypoints)</option></select></label>
+      </div>
+      <div class="planner-foot"><span class="small muted">Add stops along the way on the next screen.</span><button class="btn btn-plum" type="submit">Explore My Journey →</button></div>
+    </form>
+  </section>
 
   <section class="why" aria-labelledby="whyTitle"><div class="wrap why-grid">
     <div class="why-intro reveal">
@@ -198,25 +221,6 @@ function renderHome(el) {
     <div class="mosaic" id="homeMosaic"></div>
   </div></section>
 
-  <section class="planner wrap" id="planner" aria-labelledby="planTitle">
-    <form class="planner-card" id="planForm" novalidate>
-      <div class="planner-head"><div><div class="eyebrow">Prefer to plan it yourself?</div><h2 id="planTitle">Where will Sri Lanka take you?</h2></div>
-        <span class="small muted">No account needed · Live road routing</span></div>
-      <div class="grid-form">
-        <div class="span2">${locField('pFrom', 'Starting location', AIRPORTS[0])}</div>
-        <div class="span2">${locField('pTo', 'Destination', null, 'Try Kandy, Ella, Sigiriya, a hotel…')}</div>
-        <label class="f">Departure date<input type="date" name="date" value="${today}"></label>
-        <label class="f">Departure time<input type="time" name="time" value="08:00"></label>
-        <label class="f">Travellers<input type="number" name="pax" min="1" max="60" value="2"></label>
-        <label class="f">Travel days<input type="number" name="days" min="1" max="60" value="7"></label>
-        <label class="f">Preferred transport<select name="mode">
-          <option value="car">Private car with driver</option><option value="luxury">Luxury car</option><option value="taxi">Taxi</option><option value="tuktuk">Tuk-tuk</option><option value="van">Passenger van</option><option value="minibus">Minibus</option><option value="bus">Public bus</option><option value="train">Train</option><option value="moto">Motorcycle</option><option value="bike">Bicycle</option><option value="walk">Walking</option></select></label>
-        <label class="f">Budget (per person / day)<select name="budget"><option value="budget">Budget · under USD 60</option><option value="mid" selected>Mid-range · USD 60–180</option><option value="premium">Premium · USD 180–400</option><option value="luxury">Luxury · USD 400+</option></select></label>
-        <label class="f span2">Route preference<select name="pref"><option value="fastest">Fastest</option><option value="shortest">Shortest</option><option value="scenic">Scenic (via curated waypoints)</option></select></label>
-      </div>
-      <div class="planner-foot"><span class="small muted">Add stops along the way on the next screen.</span><button class="btn btn-plum" type="submit">Explore My Journey →</button></div>
-    </form>
-  </section>
 
   <section id="map" aria-labelledby="mapTitle"><div class="wrap">
     <div class="eyebrow reveal">Interactive discovery map</div>

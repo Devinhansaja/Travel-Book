@@ -181,11 +181,19 @@ export const STATIONS = {
   'jaffna': { name: 'Jaffna', lat: 9.6610, lng: 80.0170, lines: ['Northern'] }
 };
 
+// Sri Lanka's airports with IATA codes; positions from OpenStreetMap (aeroway=aerodrome). International first.
 export const AIRPORTS = [
-  { slug: 'cmb', name: 'Bandaranaike International Airport (CMB)', lat: 7.1808, lng: 79.8841 },
-  { slug: 'hri', name: 'Mattala Rajapaksa International Airport (HRI)', lat: 6.2845, lng: 81.1241 },
-  { slug: 'rml', name: 'Colombo Ratmalana Airport (RML)', lat: 6.8219, lng: 79.8862 },
-  { slug: 'jaf', name: 'Jaffna International Airport (JAF)', lat: 9.7923, lng: 80.0701 }
+  { slug: 'cmb', name: 'Bandaranaike International Airport (CMB)', area: 'Katunayake · Colombo', lat: 7.1794, lng: 79.8844 },
+  { slug: 'hri', name: 'Mattala Rajapaksa International Airport (HRI)', area: 'Hambantota', lat: 6.2860, lng: 81.1242 },
+  { slug: 'jaf', name: 'Jaffna International Airport (JAF)', area: 'Palaly · Jaffna', lat: 9.7925, lng: 80.0699 },
+  { slug: 'rml', name: 'Colombo Ratmalana Airport (RML)', area: 'Ratmalana · Colombo', lat: 6.8220, lng: 79.8882 },
+  { slug: 'btc', name: 'Batticaloa Airport (BTC)', area: 'Batticaloa', lat: 7.7061, lng: 81.6776 },
+  { slug: 'trr', name: 'China Bay Airport (TRR)', area: 'Trincomalee', lat: 8.5396, lng: 81.1809 },
+  { slug: 'giu', name: 'Sigiriya Airport (GIU)', area: 'Sigiriya', lat: 7.9573, lng: 80.7291 },
+  { slug: 'kct', name: 'Koggala Airport (KCT)', area: 'Koggala · Galle', lat: 5.9961, lng: 80.3242 },
+  { slug: 'acj', name: 'Anuradhapura Airport (ACJ)', area: 'Anuradhapura', lat: 8.3034, lng: 80.4305 },
+  { slug: 'wrz', name: 'Weerawila Airport (WRZ)', area: 'Tissamaharama', lat: 6.2541, lng: 81.2347 },
+  { slug: 'adp', name: 'Ampara Airport (ADP)', area: 'Ampara', lat: 7.3371, lng: 81.6230 }
 ];
 
 export const ATTRACTIONS = [
