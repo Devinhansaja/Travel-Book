@@ -336,5 +336,5 @@ export async function placePage(el, id) {
   renderPlaceDetail($('.place-main', el), p, center);
   const map = baseMap('pMap'); onLeave(() => map.remove()); map.setView([p.lat, p.lng], 13);
   L.marker([p.lat, p.lng]).bindTooltip(p.name).addTo(map); p.nearby.forEach(n => L.circleMarker([n.lat, n.lng], { radius: 6, color: '#173E35' }).bindTooltip(n.name).addTo(map));
-  weather(p.lat, p.lng).then(w => { $('#pWx').innerHTML = `<b style="font-size:1.3rem;color:var(--char)">${Math.round(w.now.t)}°C</b> · ${esc(w.now.w)}<br>${w.days.slice(1, 4).map(x => `${new Date(x.date).toLocaleDateString('en-GB', { weekday: 'short' })}: ${Math.round(x.min)}–${Math.round(x.max)}°C, rain ${x.rain ?? '—'}%`).join('<br>')}`; }).catch(() => { $('#pWx').textContent = 'Unavailable.'; });
+  weather(p.lat, p.lng).then(w => { if (!$('#pWx')) return; $('#pWx').innerHTML = `<b style="font-size:1.3rem;color:var(--char)">${Math.round(w.now.t)}°C</b> · ${esc(w.now.w)}<br>${w.days.slice(1, 4).map(x => `${new Date(x.date).toLocaleDateString('en-GB', { weekday: 'short' })}: ${Math.round(x.min)}–${Math.round(x.max)}°C, rain ${x.rain ?? '—'}%`).join('<br>')}`; }).catch(() => { if ($('#pWx')) $('#pWx').textContent = 'Unavailable.'; });
 }

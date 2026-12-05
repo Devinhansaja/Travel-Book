@@ -33,7 +33,7 @@ async function render() {
   cleanup.forEach(f => { try { f(); } catch {} }); cleanup = [];
   const path = location.pathname.replace(/\/$/, '') || '/';
   const hit = routes.find(([re]) => re.test(path));
-  $('#menu').classList.remove('open');
+  $('#menu').classList.remove('open'); $('.menu-btn').setAttribute('aria-expanded', 'false');
   window.scrollTo({ top: 0, behavior: 'instant' });
   if (!hit) { main.innerHTML = `<section class="page-top wrap"><h1>Lost in the jungle?</h1><p class="lead">This page doesn't exist.</p><a class="btn btn-plum" href="/" data-link>Back to home</a></section>`; navSolid(true); return; }
   const m = path.match(hit[0]);

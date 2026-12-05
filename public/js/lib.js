@@ -105,7 +105,10 @@ export function sample(coords, n = 40) {
 // Goes through the Travel Book Sri Lanka server, which falls back across public mirrors and caches results for 24 h
 export async function overpass(query) {
   const q = query.replace(/\s*\n\s*/g, '');
-  return (await getJSON('/api/places', { method: 'POST', body: JSON.stringify({ q }), headers: { 'Content-Type': 'application/json' } }, 130000)).elements || [];
+  const get = () => getJSON('/api/places', { method: 'POST', body: JSON.stringify({ q }), headers: { 'Content-Type': 'application/json' } }, 130000);
+  // The public OpenStreetMap servers sometimes all refuse at once (503); one retry after a pause usually succeeds
+  let d; try { d = await get(); } catch { await new Promise(r => setTimeout(r, 4000)); d = await get(); }
+  return d.elements || [];
 }
 export const elPos = e => ({ lat: e.lat ?? e.center?.lat, lng: e.lon ?? e.center?.lon });
 

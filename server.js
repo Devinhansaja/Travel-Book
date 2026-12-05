@@ -108,7 +108,7 @@ async function api(req, res, url) {
     if (url.pathname === '/api/atlas/categories') return send(res, 200, atlas.CATEGORY_GROUPS);
     if (url.pathname === '/api/atlas/nearby') {
       const lat = +sp.get('lat'), lng = +sp.get('lng'), radius = Math.min(100000, Math.max(500, +sp.get('radius') || 25000));
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return send(res, 400, { error: 'lat and lng are required' });
+      if (!sp.get('lat') || !sp.get('lng') || !Number.isFinite(lat) || !Number.isFinite(lng)) return send(res, 400, { error: 'lat and lng are required' });
       const groups = (sp.get('groups') || '').split(',').filter(Boolean);
       return send(res, 200, { center: { lat, lng }, radius, places: atlas.nearby(lat, lng, radius, groups) });
     }

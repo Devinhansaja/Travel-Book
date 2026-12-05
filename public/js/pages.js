@@ -84,12 +84,13 @@ export async function destinationPage(el, slug) {
   const map = baseMap('dMap'); onLeave(() => map.remove()); map.setView([d.lat, d.lng], 12);
   L.marker([d.lat, d.lng], { icon: dot('#163B6D', true) }).bindTooltip(d.name).addTo(map);
   attrs.forEach(a => L.marker([a.lat, a.lng], { icon: dot(CATEGORY_META[a.cat]?.color || '#173E35') }).bindTooltip(a.name).addTo(map));
-  weather(d.lat, d.lng).then(w => { $('#wx').innerHTML = `<p style="font-size:1.6rem;color:var(--char);margin:.2rem 0" class="serif">${Math.round(w.now.t)}°C · ${esc(w.now.w)}</p>${w.days.slice(1, 4).map(x => `<div>${new Date(x.date).toLocaleDateString('en-GB', { weekday: 'short' })}: ${Math.round(x.min)}–${Math.round(x.max)}°C, rain ${x.rain ?? '—'}%</div>`).join('')}<small>Open-Meteo forecast</small>`; }).catch(() => { $('#wx').textContent = 'Forecast unavailable right now.'; });
+  // Live data can arrive after the visitor has left this page: each callback stops if its section is gone
+  weather(d.lat, d.lng).then(w => { if (!$('#wx')) return; $('#wx').innerHTML = `<p style="font-size:1.6rem;color:var(--char);margin:.2rem 0" class="serif">${Math.round(w.now.t)}°C · ${esc(w.now.w)}</p>${w.days.slice(1, 4).map(x => `<div>${new Date(x.date).toLocaleDateString('en-GB', { weekday: 'short' })}: ${Math.round(x.min)}–${Math.round(x.max)}°C, rain ${x.rain ?? '—'}%</div>`).join('')}<small>Open-Meteo forecast</small>`; }).catch(() => { if ($('#wx')) $('#wx').textContent = 'Forecast unavailable right now.'; });
 
   let all = [];
   overpass(`[out:json][timeout:30];(nwr["tourism"~"^(hotel|guest_house|hostel|motel|apartment|chalet|camp_site)$"]["name"](around:15000,${d.lat},${d.lng});nwr["leisure"="resort"]["name"](around:15000,${d.lat},${d.lng}););out center 300;`)
-    .then(els => { all = els.map(e => ({ ...e, pos: elPos(e), kind: e.tags.tourism || 'resort' })).map(e => ({ ...e, dist: hav(e.pos, d) })).sort((a, b) => a.dist - b.dist); drawStays(); all.slice(0, 80).forEach(e => L.circleMarker([e.pos.lat, e.pos.lng], { radius: 4, color: '#163B6D' }).bindTooltip(e.tags.name).addTo(map)); })
-    .catch(() => { $('#stays').innerHTML = '<div class="notice err">Accommodation data could not be loaded right now. Please try again shortly.</div>'; });
+    .then(els => { if (!$('#stays')) return; all = els.map(e => ({ ...e, pos: elPos(e), kind: e.tags.tourism || 'resort' })).map(e => ({ ...e, dist: hav(e.pos, d) })).sort((a, b) => a.dist - b.dist); drawStays(); all.slice(0, 80).forEach(e => L.circleMarker([e.pos.lat, e.pos.lng], { radius: 4, color: '#163B6D' }).bindTooltip(e.tags.name).addTo(map)); })
+    .catch(() => { if ($('#stays')) $('#stays').innerHTML = '<div class="notice err">Accommodation data could not be loaded right now. Please try again shortly.</div>'; });
   const flags = new Set();
   const has = (e, f) => { const t = e.tags; return { wifi: /yes|wlan|wifi/.test(t.internet_access || ''), ac: t.air_conditioning === 'yes', pool: t.swimming_pool === 'yes' || t['leisure:swimming_pool'] === 'yes', breakfast: t.breakfast === 'yes', access: t.wheelchair === 'yes', web: !!(t.website || t['contact:website']) }[f]; };
   function drawStays() {
@@ -106,6 +107,7 @@ export async function destinationPage(el, slug) {
 
   overpass(`[out:json][timeout:30];(nwr["amenity"~"^(restaurant|cafe)$"]["name"](around:4000,${d.lat},${d.lng});nwr["tourism"~"^(attraction|viewpoint|museum|gallery)$"]["name"](around:10000,${d.lat},${d.lng});nwr["amenity"="hospital"]["name"](around:15000,${d.lat},${d.lng});nwr["shop"~"^(mall|department_store|gift|tea)$"]["name"](around:5000,${d.lat},${d.lng}););out center 300;`)
     .then(els => {
+      if (!$('#food')) return;
       const near = e => hav(elPos(e), d);
       const food = els.filter(e => e.tags.amenity === 'restaurant' || e.tags.amenity === 'cafe').sort((a, b) => near(a) - near(b)).slice(0, 14);
       $('#food').innerHTML = food.length ? `<ul class="list">${food.map(e => `<li><span>${esc(e.tags.name)}<br><small class="muted">${esc([e.tags.amenity, e.tags.cuisine?.replace(/;/g, ', ')].filter(Boolean).join(' · '))}</small></span><a target="_blank" rel="noopener" href="https://www.openstreetmap.org/${e.type}/${e.id}">Map ↗</a></li>`).join('')}</ul>` : 'No restaurants listed in OpenStreetMap nearby.';
@@ -115,7 +117,7 @@ export async function destinationPage(el, slug) {
       $('#liveAttr').innerHTML = sights.length ? `<ul class="list">${sights.map(e => `<li><span>${esc(e.tags.name)}<br><small class="muted">${esc(e.tags.tourism)} · ${fmtKm(near(e))} away</small></span><span><a href="${gmapsDir(d, elPos(e))}" target="_blank" rel="noopener">Directions ↗</a></span></li>`).join('')}</ul>${shops.length ? `<p class="small"><b>Shopping:</b> ${shops.map(s => esc(s.tags.name)).join(', ')}</p>` : ''}` : 'No additional places listed nearby.';
       const h = els.filter(e => e.tags.amenity === 'hospital').sort((a, b) => near(a) - near(b))[0];
       if (h) $('#hosp').innerHTML = `Nearest hospital (OSM): <b>${esc(h.tags.name)}</b>, ${fmtKm(near(h))} away.`;
-    }).catch(() => { $('#food').textContent = 'Could not load live places right now.'; $('#liveAttr').textContent = ''; });
+    }).catch(() => { if (!$('#food')) return; $('#food').textContent = 'Could not load live places right now.'; $('#liveAttr').textContent = ''; });
 }
 const safeUrl = u => /^https?:\/\//i.test(u) ? u : 'https://' + String(u).replace(/^\/*/, '');
 const attrCard = a => `<article class="card2"><a class="ph" href="/attractions/${a.slug}">${wimg(a.wiki, a.name, 800)}<span class="noimg">${esc(a.name)}</span></a><div class="b"><span class="tag">${esc(CATEGORY_META[a.cat]?.label || a.cat)}</span><h4>${esc(a.name)}</h4><p class="small muted" style="margin:0">${esc(a.desc)}</p>
