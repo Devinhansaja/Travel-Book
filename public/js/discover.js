@@ -234,7 +234,7 @@ export function placeMarker(p, cats, onClick, note = '') {
 }
 export const placeThumb = (p, w = 120) => p.thumb ? thumbUrl(p.thumb, w) : null;
 // Slide-in detail panel (bottom sheet on mobile) mounted inside `host`
-export function placePanel(host, { getCenter, extra = () => [], onNext } = {}) {
+export function placePanel(host, { getCenter, extra = () => [], onNext, onTrip, tripLabel } = {}) {
   const panel = document.createElement('section');
   panel.className = 'disc-panel jpanel'; panel.setAttribute('aria-hidden', 'true'); panel.setAttribute('aria-label', 'Attraction details'); panel.tabIndex = -1;
   host.append(panel); let current = null;
@@ -246,14 +246,14 @@ export function placePanel(host, { getCenter, extra = () => [], onNext } = {}) {
     $('.dp-close', panel).onclick = close; $('.dp-grab', panel).onclick = () => panel.classList.toggle('expanded');
     let p; try { p = await api('/api/atlas/places/' + id); } catch (e) { $('.dp-body', panel).innerHTML = `<div class="notice err">${esc(e.message)}</div>`; return; }
     if (current !== id) return;
-    renderPlaceDetail($('.dp-body', panel), p, getCenter?.(id), { panel: true, onNext: onNext ? () => onNext(p) : null, extra: extra(p) });
+    renderPlaceDetail($('.dp-body', panel), p, getCenter?.(id), { panel: true, onNext: onNext ? () => onNext(p) : null, extra: extra(p), onTrip: onTrip ? () => onTrip(p) : null, tripLabel });
     panel.focus({ preventScroll: true });
   }
   return { open, close, destroy: () => { document.removeEventListener('keydown', onKey); panel.remove(); } };
 }
 
 // Shared renderer: used by the map panel and the full /places/:id page
-export function renderPlaceDetail(box, p, center, { onNext, panel, extra = [] } = {}) {
+export function renderPlaceDetail(box, p, center, { onNext, panel, extra = [], onTrip, tripLabel = '+ Add to Trip' } = {}) {
   const imgs = p.media.filter(m => m.type === 'image'), vids = p.media.filter(m => m.type === 'video');
   const dist = center ? hav(center, p) : null;
   const fee = p.fee ? ({ yes: 'Entrance fee charged — amount not verified', no: 'Free entry (OpenStreetMap)' }[p.fee] || p.fee) : null;
@@ -271,7 +271,7 @@ export function renderPlaceDetail(box, p, center, { onNext, panel, extra = [] } 
       <p class="dp-loc">${esc([p.district, p.province].filter(Boolean).join(', ') || p.region)} · ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</p>
       <div class="dp-actions">
         <a class="btn btn-gold sm" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1${center ? `&origin=${center.lat},${center.lng}` : ''}&destination=${p.lat},${p.lng}">Get Directions</a>
-        <button class="btn btn-plum sm" data-act="trip">+ Add to Trip</button>
+        <button class="btn btn-plum sm" data-act="trip">${esc(tripLabel)}</button>
         ${onNext ? '<button class="btn btn-line sm" data-act="next">Set as Next Destination</button>' : `<a class="btn btn-line sm" href="/discover?at=${p.id}">Explore around here</a>`}
         ${extra.map((x, i) => `<button class="btn btn-line sm" data-extra="${i}">${esc(x.label)}</button>`).join('')}
         ${panel ? `<a class="btn btn-line sm" href="/places/${p.id}">View full details</a>` : ''}
@@ -298,7 +298,7 @@ export function renderPlaceDetail(box, p, center, { onNext, panel, extra = [] } 
   const show = i => { gi = (i + imgs.length) % imgs.length; figs.forEach((f, k) => { f.classList.toggle('on', k === gi); const im = $('img', f); if (k === gi && !im.getAttribute('src')) im.src = im.dataset.src; }); thumbs.forEach((t, k) => t.classList.toggle('on', k === gi)); const c = $('.gal-count b', box); if (c) c.textContent = gi + 1; credit(gi); };
   if (imgs.length) { credit(0); $('.gal-nav.prev', box)?.addEventListener('click', () => show(gi - 1)); $('.gal-nav.next', box)?.addEventListener('click', () => show(gi + 1)); thumbs.forEach(t => t.onclick = () => show(+t.dataset.g));
     let sx = null; const gm = $('.gal-main', box); gm.addEventListener('touchstart', e => sx = e.touches[0].clientX, { passive: true }); gm.addEventListener('touchend', e => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) show(gi + (dx < 0 ? 1 : -1)); sx = null; }); }
-  $('[data-act=trip]', box).onclick = () => trip.add({ name: p.name, lat: p.lat, lng: p.lng });
+  $('[data-act=trip]', box).onclick = onTrip || (() => trip.add({ name: p.name, lat: p.lat, lng: p.lng }));
   const nx = $('[data-act=next]', box); if (nx) nx.onclick = onNext;
   $$('[data-extra]', box).forEach(b => b.onclick = () => extra[+b.dataset.extra].fn());
   // road routing + transport options

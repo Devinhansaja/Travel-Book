@@ -90,7 +90,7 @@ export async function renderJourney(el) {
   const tMarkers = new Map(); const atDest = new Set(); let tView = 'dest', tData = { dest: [], along: [] }, tReq = 0;
   const tPanel = placePanel($('#jPane'), {
     getCenter: id => atDest.has(id) ? destC : startC,
-    onNext: p => addNext(p),
+    onTrip: p => addNext(p), tripLabel: '+ Add to this tour',
     extra: p => [{ label: '+ Add as a stop before ' + short(to.name), fn: () => addStop(p) }]
   });
   onLeave(() => tPanel.destroy());
