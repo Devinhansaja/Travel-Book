@@ -27,12 +27,20 @@
   <picture><source srcset="/media/brand/loader.webp" type="image/webp"><img src="/media/brand/loader.gif" alt="Travel Book Sri Lanka" width="660" height="211"></picture>
 </div>
 <script>
-// Shown for 5 s on every page load, then fades out
+// Shown for 5 s on every page load, then fades out. As it fades, the header's static logo is swapped for the
+// animated one (fetched meanwhile) so the animation plays in view; skipped when reduced motion is requested.
 (function () {
   var t0 = Date.now(), el = document.getElementById('loader');
+  var anim = !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var src = { 'logo-light': '/media/brand/logo-anim-light.webp', 'logo-dark': '/media/brand/logo-anim-dark.webp' };
+  if (anim) for (var k in src) new Image().src = src[k];
+  function animateLogo() {
+    if (!anim) return;
+    for (var k in src) { var img = document.querySelector('.brand .' + k); if (img) img.src = src[k]; }
+  }
   function hide() {
     if (!el || el.classList.contains('done')) return;
-    setTimeout(function () { el.classList.add('done'); setTimeout(function () { el.remove(); }, 600); }, Math.max(0, 5000 - (Date.now() - t0)));
+    setTimeout(function () { el.classList.add('done'); animateLogo(); setTimeout(function () { el.remove(); }, 600); }, Math.max(0, 5000 - (Date.now() - t0)));
   }
   hide();
 })();

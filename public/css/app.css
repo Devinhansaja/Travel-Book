@@ -340,7 +340,8 @@ body:has(.disc-panel.open) .wa-float,body:has(.jpanel.open) .wa-float,body:has(#
 .brand.big{letter-spacing:.06em}
 
 /* Travel Book Sri Lanka logo: white over photos, colour on the solid header */
-.brand img{height:42px;width:auto;display:block}
+.brand{flex:none}
+.brand img{height:42px;width:auto;display:block;flex:none}
 .brand .logo-dark{display:none}
 .nav.solid .brand .logo-light{display:none}
 .nav.solid .brand .logo-dark{display:block}
