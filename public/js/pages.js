@@ -35,7 +35,7 @@ export function itinerariesPage(el) {
 export function destinationsList(el) {
   const exp = new URLSearchParams(location.search).get('exp'); const X = EXPERIENCES.find(x => x.key === exp);
   el.innerHTML = `<section class="page-top"><div class="wrap"><div class="eyebrow">${X ? esc(X.title) : 'Destinations'}</div><h1>${X ? esc(X.line) : 'Where will you wake up?'}</h1>
-    <div class="filters" style="margin-top:1.5rem"><a class="chip" ${!X ? 'aria-pressed="true"' : ''} href="/destinations">All</a>${EXPERIENCES.map(x => `<a class="chip" href="/destinations?exp=${x.key}" ${x.key === exp ? 'aria-pressed="true"' : ''}>${esc(x.title)}</a>`).join('')}</div>
+    <div class="filters" style="margin-top:1.5rem"><a class="chip" ${!X ? 'aria-pressed="true"' : ''} href="/destinations">All</a>${[...EXPERIENCES].sort((a, b) => (b.key === 'adventure') - (a.key === 'adventure')).map(x => `<a class="chip" href="/destinations?exp=${x.key}" ${x.key === exp ? 'aria-pressed="true"' : ''}>${esc(x.title)}</a>`).join('')}</div>
     <input id="dq" placeholder="Search destinations…" aria-label="Search destinations" style="max-width:360px;margin-top:.6rem"></div></section>
   <section style="padding-top:0"><div class="wrap cards" id="dgrid"></div></section>`;
   const list = X ? [...X.dests.map(D), ...DESTINATIONS.filter(d => !X.dests.includes(d.slug) && d.cats.some(c => c === X.key))] : DESTINATIONS;
